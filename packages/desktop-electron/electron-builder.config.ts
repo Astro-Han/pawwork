@@ -150,6 +150,18 @@ const getBase = (channel: PawWorkChannel): Configuration => ({
     installerIcon: `resources/icons/icon.ico`,
     installerHeaderIcon: `resources/icons/icon.ico`,
   },
+  linux: {
+    // Dedicated size directory: generate-icons.ts wipes resources/icons on
+    // every macOS build, while electron-builder maps each NxN.png here to
+    // /usr/share/icons/hicolor/<N>x<N>/apps/<name>.png. Kylin V10's panel,
+    // start menu and taskbar each look up a different size.
+    icon: path.join(path.dirname(fileURLToPath(import.meta.url)), "resources/icons-linux"),
+    // Only arm64 is built (see build.yml's linux target); requesting x64 here
+    // would make electron-builder package a deb it has no runtime for.
+    target: [{ target: "deb", arch: ["arm64"] }],
+    category: "Development",
+    maintainer: "PawWork",
+  },
 })
 
 export function createConfig(channel: PawWorkChannel = parsePawWorkChannel(process.env.OPENCODE_CHANNEL)): Configuration {

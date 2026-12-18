@@ -15,6 +15,7 @@ export const RELEASE_TARGETS = [
     // Rust-triple names, because that is what the CI artifacts are keyed by.
     metadataArtifact: "latest-yml-aarch64-apple-darwin",
     manifestKey: "macArm64",
+    blockmap: true,
   },
   {
     os: "mac",
@@ -24,6 +25,7 @@ export const RELEASE_TARGETS = [
     metadata: `${PAWWORK_UPDATE_CHANNEL}-mac.yml`,
     metadataArtifact: "latest-yml-x86_64-apple-darwin",
     manifestKey: "macX64",
+    blockmap: true,
   },
   {
     os: "win",
@@ -33,6 +35,21 @@ export const RELEASE_TARGETS = [
     metadata: `${PAWWORK_UPDATE_CHANNEL}.yml`,
     metadataArtifact: "latest-yml-x86_64-pc-windows-msvc",
     manifestKey: "winX64",
+    blockmap: true,
+  },
+  {
+    os: "linux",
+    arch: "arm64",
+    installerExt: "deb",
+    updaterExt: "deb",
+    // app-builder-lib appends `-${arch}` to the Linux update-info file for
+    // every non-x64 arch, and electron-updater derives the same name
+    // client-side, so the feed is `latest-<channel>-linux-arm64.yml`.
+    metadata: `${PAWWORK_UPDATE_CHANNEL}-linux-arm64.yml`,
+    metadataArtifact: "latest-yml-aarch64-unknown-linux-gnu",
+    manifestKey: "linuxArm64",
+    // electron-builder emits no .blockmap for deb packages.
+    blockmap: false,
   },
 ] as const
 

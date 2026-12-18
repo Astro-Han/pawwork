@@ -55,6 +55,7 @@ const LICENSE_URL = `${REPO_URL}/blob/main/LICENSE`;
           <a class="dlbtn lead" data-dl="macArm64" href={DOWNLOAD.mac}><svg viewBox="0 0 24 24" fill="currentColor"><use href="#apple"></use></svg><span class="t"><b set:html={t["dl.mac.t"]}></b><span set:html={t["dl.mac.s"]}></span></span></a>
           <a class="dlbtn" data-dl="macX64" href={DOWNLOAD.macIntel}><svg viewBox="0 0 24 24" fill="currentColor"><use href="#apple"></use></svg><span class="t"><b set:html={t["dl.intel.t"]}></b><span set:html={t["dl.intel.s"]}></span></span></a>
           <a class="dlbtn" data-dl="winX64" href={DOWNLOAD.win}><svg viewBox="0 0 24 24" fill="currentColor"><use href="#win"></use></svg><span class="t"><b set:html={t["dl.win.t"]}></b><span set:html={t["dl.win.s"]}></span></span></a>
+          <a class="dlbtn" data-dl="linuxArm64" href={DOWNLOAD.linux}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 9l3 3-3 3M13 15h4"></path></svg><span class="t"><b set:html={t["dl.linux.t"]}></b><span set:html={t["dl.linux.s"]}></span></span></a>
         </div>
         <div class="meta"><a class="gh2" href={RELEASES_URL}><svg viewBox="0 0 16 16" fill="currentColor"><use href="#gh"></use></svg> <span set:html={t["gh2"]} /></a></div>
         <p class="wnote" set:html={t["wnote"]}></p>
@@ -194,11 +195,13 @@ const LICENSE_URL = `${REPO_URL}/blob/main/LICENSE`;
           <a class="dlbtn lead" data-dl="macArm64" href={DOWNLOAD.mac}><svg viewBox="0 0 24 24" fill="currentColor"><use href="#apple"></use></svg><span class="t"><b set:html={t["dl.mac.t"]}></b><span set:html={t["dl.mac.s"]}></span></span></a>
           <a class="dlbtn" data-dl="macX64" href={DOWNLOAD.macIntel}><svg viewBox="0 0 24 24" fill="currentColor"><use href="#apple"></use></svg><span class="t"><b set:html={t["dl.intel.t"]}></b><span set:html={t["dl.intel.s"]}></span></span></a>
           <a class="dlbtn" data-dl="winX64" href={DOWNLOAD.win}><svg viewBox="0 0 24 24" fill="currentColor"><use href="#win"></use></svg><span class="t"><b set:html={t["dl.win.t"]}></b><span set:html={t["dl.win.s"]}></span></span></a>
+          <a class="dlbtn" data-dl="linuxArm64" href={DOWNLOAD.linux}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 9l3 3-3 3M13 15h4"></path></svg><span class="t"><b set:html={t["dl.linux.t"]}></b><span set:html={t["dl.linux.s"]}></span></span></a>
         </div>
       </div>
       <div class="getright">
         <div class="platline"><svg class="ico-ok" viewBox="0 0 24 24"><use href="#ck"></use></svg><span set:html={t["g.mac"]} /></div>
         <div class="platline"><svg class="ico-warn" viewBox="0 0 24 24"><use href="#warn"></use></svg><span set:html={t["g.win"]} /></div>
+        <div class="platline"><svg class="ico-ok" viewBox="0 0 24 24"><use href="#ck"></use></svg><span set:html={t["g.linux"]} /></div>
         <p class="getprivacy" set:html={t["g.privacy"]}></p>
       </div>
     </div>

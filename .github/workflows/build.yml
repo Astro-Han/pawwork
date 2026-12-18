@@ -27,6 +27,7 @@ on:
         options:
           - macos
           - windows
+          - linux
         default: macos
       arch:
         description: "Target architecture"
@@ -136,6 +137,18 @@ jobs:
               fi
               host="windows-latest"
               platform_flag="--win"
+              ;;
+            linux)
+              if [ "$phase" = "finalize" ]; then
+                echo "Linux releases do not use the macOS notarization finalize phase"
+                exit 1
+              fi
+              if [ "$arch" != "arm64" ]; then
+                echo "Unsupported Linux arch: $arch"
+                exit 1
+              fi
+              host="ubuntu-24.04-arm"
+              platform_flag="--linux --arm64"
               ;;
             *)
               echo "Unsupported release target: $target"
@@ -295,6 +308,7 @@ jobs:
           case "${{ matrix.target }}" in
             macos) uv_platform="darwin" ;;
             windows) uv_platform="win32" ;;
+            linux) uv_platform="linux" ;;
             *) echo "Unsupported uv target: ${{ matrix.target }}"; exit 1 ;;
           esac
 
@@ -334,7 +348,7 @@ jobs:
 
       - name: Download existing updater metadata
         # macOS finalize can run after notarization as a separate phase; Windows finalizes during full packaging.
-        if: ${{ inputs.channel != 'dev' && ((runner.os == 'macOS' && (inputs.phase == 'finalize' || inputs.phase == 'full') && inputs.arch == matrix.arch_label) || (runner.os == 'Windows' && inputs.phase == 'full')) }}
+        if: ${{ inputs.channel != 'dev' && ((runner.os == 'macOS' && (inputs.phase == 'finalize' || inputs.phase == 'full') && inputs.arch == matrix.arch_label) || ((runner.os == 'Windows' || runner.os == 'Linux') && inputs.phase == 'full')) }}
         shell: bash
         run: |
           set -euo pipefail
@@ -649,7 +663,7 @@ jobs:
       # a tag can produce two drafts and split its assets between them. Claim the
       # single draft here, before any upload, and fail fast on a split.
       - name: Ensure a single release draft
-        if: ${{ inputs.channel != 'dev' && ((runner.os == 'macOS' && (inputs.phase == 'finalize' || inputs.phase == 'full') && inputs.arch == matrix.arch_label) || (runner.os == 'Windows' && inputs.phase == 'full')) }}
+        if: ${{ inputs.channel != 'dev' && ((runner.os == 'macOS' && (inputs.phase == 'finalize' || inputs.phase == 'full') && inputs.arch == matrix.arch_label) || ((runner.os == 'Windows' || runner.os == 'Linux') && inputs.phase == 'full')) }}
         run: pnpm exec tsx ./scripts/ensure-release-draft.ts
         working-directory: packages/desktop-electron
         env:
@@ -877,8 +891,38 @@ jobs:
             packages/desktop-electron/dist/*.exe.blockmap
             packages/desktop-electron/dist/latest*.yml
 
+      - name: Verify deb hicolor icon set
+        if: ${{ runner.os == 'Linux' && inputs.phase != 'finalize' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          debs=(packages/desktop-electron/dist/*.deb)
+          [ "${#debs[@]}" -gt 0 ] || { echo "::error::no deb produced"; exit 1; }
+          contents="$(dpkg-deb -c "${debs[0]}")"
+          missing=()
+          for size in 16 24 32 48 64 128 256 512; do
+            echo "$contents" | grep -Eq "usr/share/icons/hicolor/${size}x${size}/apps/.*\.png" \
+              || missing+=("$size")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::deb 缺少麒麟桌面所需 hicolor 图标尺寸: ${missing[*]}"
+            exit 1
+          fi
+          echo "hicolor icon sizes complete: 16 24 32 48 64 128 256 512"
+
+      - name: Upload Linux package artifact
+        if: ${{ runner.os == 'Linux' && inputs.phase != 'finalize' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: pawwork-${{ runner.os }}-${{ matrix.arch_label }}
+          if-no-files-found: error
+          path: |
+            packages/desktop-electron/dist/*.deb
+            packages/desktop-electron/dist/latest*.yml
+
       - name: Collect updater metadata
-        if: ${{ inputs.channel != 'dev' && ((runner.os == 'macOS' && (inputs.phase == 'finalize' || inputs.phase == 'full') && inputs.arch == matrix.arch_label) || (runner.os == 'Windows' && inputs.phase == 'full')) }}
+        if: ${{ inputs.channel != 'dev' && ((runner.os == 'macOS' && (inputs.phase == 'finalize' || inputs.phase == 'full') && inputs.arch == matrix.arch_label) || ((runner.os == 'Windows' || runner.os == 'Linux') && inputs.phase == 'full')) }}
         shell: bash
         run: |
           set -euo pipefail
@@ -889,7 +933,7 @@ jobs:
         working-directory: packages/desktop-electron
 
       - name: Finalize updater metadata
-        if: ${{ inputs.channel != 'dev' && ((runner.os == 'macOS' && (inputs.phase == 'finalize' || inputs.phase == 'full') && inputs.arch == matrix.arch_label) || (runner.os == 'Windows' && inputs.phase == 'full')) }}
+        if: ${{ inputs.channel != 'dev' && ((runner.os == 'macOS' && (inputs.phase == 'finalize' || inputs.phase == 'full') && inputs.arch == matrix.arch_label) || ((runner.os == 'Windows' || runner.os == 'Linux') && inputs.phase == 'full')) }}
         run: pnpm exec tsx ./scripts/finalize-latest-yml.ts
         working-directory: packages/desktop-electron
         env:
@@ -904,7 +948,7 @@ jobs:
       # commit) only when ALL targets are present, then dispatches the R2 mirror;
       # incomplete drafts are a no-op. The LAST target to finish flips the draft.
       - name: Publish release when all targets are complete
-        if: ${{ inputs.channel == 'prod' && ((runner.os == 'macOS' && (inputs.phase == 'finalize' || inputs.phase == 'full') && inputs.arch == matrix.arch_label) || (runner.os == 'Windows' && inputs.phase == 'full')) }}
+        if: ${{ inputs.channel == 'prod' && ((runner.os == 'macOS' && (inputs.phase == 'finalize' || inputs.phase == 'full') && inputs.arch == matrix.arch_label) || ((runner.os == 'Windows' || runner.os == 'Linux') && inputs.phase == 'full')) }}
         run: pnpm exec tsx ./scripts/publish-when-complete.ts
         working-directory: packages/desktop-electron
         env:
@@ -918,7 +962,7 @@ jobs:
           # with what it actually built.
           BUILD_SHA: ${{ inputs.phase == 'finalize' && inputs.source_sha || github.sha }}
           # Identify this target so it can upload its own provenance marker.
-          RELEASE_OS: ${{ runner.os == 'macOS' && 'mac' || 'win' }}
+          RELEASE_OS: ${{ runner.os == 'macOS' && 'mac' || runner.os == 'Linux' && 'linux' || 'win' }}
           RELEASE_ARCH: ${{ matrix.arch_label }}
           MIRROR_REF: main
 
