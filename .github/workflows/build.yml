@@ -891,6 +891,26 @@ jobs:
             packages/desktop-electron/dist/*.exe.blockmap
             packages/desktop-electron/dist/latest*.yml
 
+      - name: Verify deb hicolor icon set
+        if: ${{ runner.os == 'Linux' && inputs.phase != 'finalize' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          debs=(packages/desktop-electron/dist/*.deb)
+          [ "${#debs[@]}" -gt 0 ] || { echo "::error::no deb produced"; exit 1; }
+          contents="$(dpkg-deb -c "${debs[0]}")"
+          missing=()
+          for size in 16 24 32 48 64 128 256 512; do
+            echo "$contents" | grep -Eq "usr/share/icons/hicolor/${size}x${size}/apps/.*\.png" \
+              || missing+=("$size")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::deb 缺少麒麟桌面所需 hicolor 图标尺寸: ${missing[*]}"
+            exit 1
+          fi
+          echo "hicolor icon sizes complete: 16 24 32 48 64 128 256 512"
+
       - name: Upload Linux package artifact
         if: ${{ runner.os == 'Linux' && inputs.phase != 'finalize' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
