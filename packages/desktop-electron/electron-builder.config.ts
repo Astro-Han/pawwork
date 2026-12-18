@@ -150,6 +150,14 @@ const getBase = (channel: PawWorkChannel): Configuration => ({
     installerIcon: `resources/icons/icon.ico`,
     installerHeaderIcon: `resources/icons/icon.ico`,
   },
+  linux: {
+    icon: `resources/icons`,
+    // Only arm64 is built (see build.yml's linux target); requesting x64 here
+    // would make electron-builder package a deb it has no runtime for.
+    target: [{ target: "deb", arch: ["arm64"] }],
+    category: "Development",
+    maintainer: "PawWork",
+  },
 })
 
 export function createConfig(channel: PawWorkChannel = parsePawWorkChannel(process.env.OPENCODE_CHANNEL)): Configuration {

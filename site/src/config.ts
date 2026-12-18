@@ -15,9 +15,10 @@ export const DOWNLOAD = {
   mac: RELEASES_URL,
   macIntel: RELEASES_URL,
   win: RELEASES_URL,
+  linux: RELEASES_URL,
 };
 
 // Pointer object mirrored to R2 by .github/workflows/mirror-release-to-r2.yml.
-// Shape: { version, macArm64, macX64, winX64 } where each value is a direct URL.
+// Shape: { version, macArm64, macX64, winX64, linuxArm64 } where each value is a direct URL.
 // Keys match the data-dl attributes on the download buttons in index.astro.
 export const DOWNLOAD_MANIFEST_URL = "https://dl.pawwork.ai/latest.json";

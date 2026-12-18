@@ -33,11 +33,17 @@ const RELEASE_PAGE_LIMIT = 100
 export function releaseAssetNames(version: string) {
   return [
     ...new Set([
-      ...RELEASE_TARGETS.flatMap((target) => [
-        releaseAssetName(target, version, target.installerExt),
-        releaseAssetName(target, version, target.updaterExt),
-        `${releaseAssetName(target, version, target.updaterExt)}.blockmap`,
-      ]),
+      ...RELEASE_TARGETS.flatMap((target) => {
+        const assets = [
+          releaseAssetName(target, version, target.installerExt),
+          releaseAssetName(target, version, target.updaterExt),
+        ]
+        // deb packages have no blockmap (all current non-deb targets do).
+        if (target.blockmap !== false) {
+          assets.push(`${releaseAssetName(target, version, target.updaterExt)}.blockmap`)
+        }
+        return assets
+      }),
       ...METADATA_FILES,
     ]),
   ]
