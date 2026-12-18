@@ -1,0 +1,134 @@
+# Ubuntu 20.04 (glibc 2.31) build for the Linux arm64 deb.
+#
+# The main release workflow builds on ubuntu-24.04-arm. Electron and the bundled
+# Node/Python runtimes are old-baseline binaries, but building in a 20.04 image
+# makes the deb's declared dependencies and every bundled ELF verifiably 20.04
+# compatible instead of relying on that assumption. This workflow never
+# publishes: it only produces a downloadable CI artifact.
+
+name: build deb (Ubuntu 20.04 base, arm64)
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Build channel"
+        required: false
+        type: choice
+        options:
+          - dev
+          - prod
+        default: dev
+
+permissions:
+  contents: read
+
+jobs:
+  build-deb:
+    runs-on: ubuntu-24.04-arm
+    container:
+      image: ubuntu:20.04
+    # ubuntu:20.04's default shell is dash; every step here uses bash syntax.
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      OPENCODE_CHANNEL: ${{ inputs.channel || 'dev' }}
+    steps:
+      - name: Install build prerequisites
+        run: |
+          set -euo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl git python3 build-essential \
+            dpkg file binutils xz-utils unzip zip zlib1g-dev
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: "24"
+
+      - name: Enable pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@11.23.0 --activate
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Prepare uv and bundled Python runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm exec tsx ./scripts/prepare-uv.ts --platform linux --arch arm64
+          pnpm exec tsx ./scripts/prepare-primary-runtime.ts --platform linux --arch arm64
+        working-directory: packages/desktop-electron
+
+      - name: Build and package deb
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm run build
+          pnpm exec electron-builder --linux --arm64 --publish never --config electron-builder.config.ts
+        working-directory: packages/desktop-electron
+        timeout-minutes: 60
+
+      - name: Verify deb hicolor icon set
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          debs=(packages/desktop-electron/dist/*.deb)
+          [ "${#debs[@]}" -eq 1 ] || { echo "::error::expected one deb, found ${#debs[@]}"; exit 1; }
+          contents="$(dpkg-deb -c "${debs[0]}")"
+          missing=()
+          for size in 16 24 32 48 64 128 256 512; do
+            case "$contents" in
+              *"usr/share/icons/hicolor/${size}x${size}/apps/"*) ;;
+              *) missing+=("$size") ;;
+            esac
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::deb 缺少麒麟桌面所需 hicolor 图标尺寸: ${missing[*]}"
+            exit 1
+          fi
+          echo "hicolor icon sizes complete: 16 24 32 48 64 128 256 512"
+
+      - name: Verify no bundled ELF needs glibc newer than 2.31
+        shell: bash
+        run: |
+          set -euo pipefail
+          deb=(packages/desktop-electron/dist/*.deb)
+          root="${RUNNER_TEMP}/deb-root"
+          mkdir -p "$root"
+          dpkg-deb -x "${deb[0]}" "$root"
+          checked=0
+          while IFS= read -r -d '' elf; do
+            case "$(file -b "$elf")" in
+              *ELF*) ;;
+              *) continue ;;
+            esac
+            versions="$(objdump -T "$elf" 2>/dev/null | grep -o 'GLIBC_[0-9][0-9.]*' | sort -Vu || true)"
+            [ -n "$versions" ] || continue
+            max="$(printf '%s\n' "$versions" | tail -1)"
+            max="${max#GLIBC_}"
+            if [ "$(printf '%s\n%s\n' '2.31' "$max" | sort -V | tail -1)" != '2.31' ]; then
+              echo "::error::${elf#"$root"} requires GLIBC_${max}, newer than Ubuntu 20.04's 2.31"
+              exit 1
+            fi
+            checked=$((checked + 1))
+          done < <(find "$root/opt" -type f \( -perm /111 -o -name '*.so*' \) -print0)
+          [ "$checked" -gt 0 ] || { echo "::error::no bundled ELF binaries were checked"; exit 1; }
+          echo "Verified ${checked} bundled ELF binaries: all GLIBC symbols <= 2.31"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: pawwork-linux-arm64-ubuntu2004-${{ inputs.channel || 'dev' }}
+          if-no-files-found: error
+          path: |
+            packages/desktop-electron/dist/*.deb
+            packages/desktop-electron/dist/latest*.yml
